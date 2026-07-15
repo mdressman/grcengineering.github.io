@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nth Party Finder — GRC Engineering</title>
+<meta name="description" content="Map your entire vendor party guest list — from third parties to the Nth degree — through DNS analysis.">
+
+<!-- No-flash theme resolver: set data-theme before first paint -->
+<script>
+(function () {
+  /* Owner override 2026-07-08: render DARK-ONLY. All light-mode CSS, the engine's
+     light render branch, and the light/dark/system toggle remain in place —
+     flip FORCE_DARK to false to restore light/system theming. */
+  var FORCE_DARK = true;
+  window.__NPF_FORCE_DARK = FORCE_DARK;
+  try {
+    var k = 'npf-theme';
+    var c = localStorage.getItem(k) || 'system';
+    var dark = FORCE_DARK || (c === 'dark') || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var el = document.documentElement;
+    el.setAttribute('data-theme', dark ? 'dark' : 'light');
+    el.setAttribute('data-theme-choice', c);
+  } catch (e) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    document.documentElement.setAttribute('data-theme-choice', 'system');
+  }
+})();
+</script>
+
+<!-- GRC Engineering Design System (vendored — tokens + self-hosted fonts) -->
+<link rel="stylesheet" href="ds/styles.css">
+
+<!-- Material Symbols (icon set kept from the original) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
+
+<style>
+/* ════════════════════════════════════════════════════════════
+   NTH PARTY FINDER — re-founded on the GRC Engineering Design System
+   Tokens, type, spacing, effects + motion all come from ds/styles.css.
+   This sheet adds only: the NeonLux face, the three NPF signature
+   components (LavaTitle, ToolLockup, NodeGraph), and the page layout.
+   ════════════════════════════════════════════════════════════ */
+
+/* NeonLux — the retro-arcade display face for the neon hero title */
+@font-face {
+  font-family: 'NeonLux';
+  src: url('fonts/NeonLux.ttf') format('truetype');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+
+/* Unbounded — the OCEAN ToolLockup wordmark face (variable 200–900, Latin subset ~57KB) */
+@font-face {
+  font-family: 'Unbounded';
+  src: url('fonts/unbounded-vf.woff2') format('woff2');
+  font-weight: 200 900; font-style: normal; font-display: swap;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--surface-page);
+  color: var(--text-body);
+  overflow-x: hidden;
+}
+
+.np-container { max-width: var(--container-lg); margin: 0 auto; padding: 0 var(--space-7); }
+
+.material-symbols-outlined { vertical-align: middle; line-height: 1; }
+
+/* ── LINKS ── */
+a { color: var(--text-link); text-decoration: none; transition: var(--transition-control); }
+a:hover { color: var(--brand-accent-strong); }
+
+/* ════════ SIGNATURE 1 — ToolLockup (Unbounded pill, travelling white arc) ════════
+   1:1 with the latest GRCE Design System ToolLockup (grc.engineering/OCEAN .nav-logo-mark):
+   Unbounded 700 · 135° orange→blue · 1.5px single-white arc on a conic ring sitting
+   flush against the pill edge (zero overlap), rotating at 110°/s.
+   DS drives the angle via JS; here the page's @property keyframe does it (110°/s = 3.273s/rev). */
+@property --grc-lockup-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.grc-lockup {
+  /* size drivers — md defaults match the OCEAN nav mark exactly */
+  --lk-h: 36px; --lk-pad: 14px; --lk-fs: 0.9rem; --lk-r: 8px;
+  --grc-lockup-angle: 0deg;
+  position: relative;
+  box-sizing: border-box;
+  height: var(--lk-h);
+  padding: 0 var(--lk-pad);
+  background: linear-gradient(135deg, #FFA84F, #1B95C1);
+  border-radius: var(--lk-r);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: "Unbounded", sans-serif;
+  font-weight: 700;
+  font-size: var(--lk-fs);
+  letter-spacing: 0.06em;
+  color: #000;
+  box-shadow: 0 0 20px rgba(255, 168, 79, 0.18);
+  white-space: nowrap;
+  z-index: 1;
+  text-decoration: none;
+}
+/* 1.5px rotating white arc, entirely outside the pill edge (zero overlap) */
+.grc-lockup::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: calc(var(--lk-r) + 1.5px);
+  background: conic-gradient(
+    from var(--grc-lockup-angle, 0deg),
+    transparent 5%,
+    #FFFFFF 20%,
+    transparent 35%
+  );
+  z-index: -1;
+  animation: grc-lockup-spin 3.273s linear infinite;
+}
+/* full-face cover so the ring reads as a rim flush against the pill edge */
+.grc-lockup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--lk-r);
+  background: linear-gradient(135deg, #FFA84F, #1B95C1);
+  z-index: -1;
+}
+.grc-lockup__text { position: relative; }
+@keyframes grc-lockup-spin { to { --grc-lockup-angle: 360deg; } }
+/* sizes — sm = nav (compact wide-face fit); md = DS nav spec (36px); lg = hero (56px) */
+.grc-lockup--sm { --lk-h: 28px; --lk-pad: 10px; --lk-fs: 0.7rem; }
+.grc-lockup--md { }
+.grc-lockup--lg { --lk-h: 56px; --lk-pad: 22px; --lk-fs: 1.4rem; --lk-r: 12px; }
+@media (prefers-reduced-motion: reduce) { .grc-lockup::before { animation: none; } }
+
+/* ════════ SIGNATURE 2 — LavaTitle (neon flowing wordmark) ════════ */
+.grc-lava-title {
+  font-family: 'NeonLux', sans-serif; font-size: clamp(4rem, 11vw, 8.5rem); font-weight: 400;
+  letter-spacing: 6px; text-transform: uppercase; line-height: 1.12; color: #fff;
+  margin: 0; position: relative; z-index: 1; filter: drop-shadow(1px 1px 0px #000);
+}
+@keyframes grc-lava-flow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes grc-lava-flow-reverse { 0% { background-position: 100% 50%; } 50% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+@keyframes grc-lava-flicker { 0%,17%,21%,23%,27%,52%,56%,100% { opacity: 1; } 18%,22%,24%,53%,55% { opacity: 0.35; } }
+.grc-lava-text { display: inline; white-space: nowrap; }
+.grc-lava-letter {
+  display: inline-block; position: relative;
+  background: linear-gradient(90deg, #FF8C00, #FF9A1F, #00A8E8, #00C2FF, #FF8C00);
+  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: grc-lava-flow 8s ease-in-out infinite; animation-delay: calc(var(--i) * -0.6s);
+}
+.grc-lava-letter--sm { font-size: 0.7em; }
+.grc-lava-letter--flicker {
+  animation: grc-lava-flow 8s ease-in-out infinite, grc-lava-flicker 4s infinite;
+  animation-delay: calc(var(--i) * -0.6s), 0s;
+}
+.grc-lava-letter::before {
+  content: attr(data-letter); position: absolute; top: 0; left: 0; z-index: -1;
+  background: linear-gradient(90deg, #FF8C00, #FF9A1F, #00A8E8, #00C2FF, #FF8C00);
+  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; -webkit-text-stroke: 0.25px transparent; paint-order: stroke fill;
+  animation: grc-lava-flow-reverse 8s ease-in-out infinite; animation-delay: calc(var(--i) * -0.6s);
+  filter: blur(1.5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .grc-lava-letter, .grc-lava-letter::before, .grc-lava-letter--flicker { animation: none; }
+}
+
+/* ════════ SIGNATURE 3 — NodeGraph backdrop ════════ */
+.grc-nodegraph { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; background: transparent; }
+.grc-nodegraph__canvas { width: 100%; height: 100%; display: block; }
+
+/* ════════ NAV — GRC Engineering SiteHeader (scroll-morph: flush bar → floating glass pill) ════════
+   Component CSS (.grc-siteheader*) is injected by ds/site-header.js — a verbatim vanilla port of
+   the DS SiteHeader.jsx (see PROVENANCE.txt). This block only carries the page-local pieces that
+   live inside it: the theme-toggle icon button (reused from the old nav) and the mobile-panel
+   action button placement. */
+.np-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px;
+  border-radius: var(--radius-md); border: 1px solid var(--border-default); background: transparent;
+  color: var(--text-body); cursor: pointer; transition: var(--transition-control);
+}
+.np-icon-btn:hover { background: var(--surface-inset); color: var(--text-strong); border-color: var(--border-strong); }
+.np-icon-btn .material-symbols-outlined { font-size: 20px; }
+
+/* ════════ HERO — dark ink band + constellation (always dark, the signature) ════════ */
+.np-hero {
+  position: relative; overflow: hidden;
+  background: var(--surface-ink); color: var(--text-on-ink);
+  border-bottom: 1px solid var(--border-ink);
+  padding-top: 64px; /* reserves space under the now-fixed/floating SiteHeader (--grc-sh-h default) */
+}
+.np-hero__glow { position: absolute; inset: 0; background: var(--gradient-ink-glow); pointer-events: none; z-index: 1; }
+.np-hero__grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px); background-size: 24px 24px; pointer-events: none; z-index: 1; }
+.np-hero__inner { position: relative; z-index: 2; max-width: 880px; margin: 0 auto; text-align: center; padding: var(--space-20) 0 var(--space-24); }
+.np-hero__eyebrow {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--fw-medium);
+  letter-spacing: var(--tracking-wider); text-transform: uppercase; color: var(--grc-orange-300);
+  margin-bottom: var(--space-6);
+}
+.np-hero__dot { width: 7px; height: 7px; background: var(--grc-orange-400); border-radius: 50%; box-shadow: 0 0 8px var(--grc-orange-400); animation: np-pulse 2s ease-in-out infinite; }
+@keyframes np-pulse { 0%,100% { opacity: 1; box-shadow: 0 0 8px var(--grc-orange-400); } 50% { opacity: .5; box-shadow: 0 0 18px var(--grc-orange-400); } }
+.np-hero__title { margin: 0 0 var(--space-4); }
+.np-hero__tagline { font-family: var(--font-mono); font-size: var(--text-md); color: var(--grc-orange-300); margin-bottom: var(--space-5); }
+.np-hero__desc { font-size: var(--text-md); line-height: var(--leading-relaxed); color: var(--text-on-ink); max-width: 56ch; margin: 0 auto var(--space-8); }
+.np-hero__ctas { display: flex; gap: var(--space-3); flex-wrap: wrap; justify-content: center; }
+.np-hero__badges { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-8); justify-content: center; }
+.np-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-wide); padding: 5px 12px; border-radius: var(--radius-pill);
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border-ink); color: var(--text-on-ink-muted);
+}
+.np-chip .material-symbols-outlined { font-size: 15px; }
+
+/* ════════ HERO GLASS PANEL — the hero copy lives in a frosted-glass card
+   over the constellation (DS "node-graph + glass" idiom, Card variant=glass).
+   Always dark glass: the hero band is theme-fixed ink, so the panel is too. */
+.np-hero__glass {
+  position: relative; border-radius: var(--radius-xl);
+  padding: var(--space-12) var(--space-8) var(--space-10);
+  background: color-mix(in srgb, #0C1117 74%, transparent); /* 74% = .np-term parity; keeps AA when bright spheres pass behind */
+  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+          backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+.np-hero__glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  padding: 1px; background: var(--glass-border);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  pointer-events: none; z-index: 1;
+}
+.np-hero__glass > * { position: relative; z-index: 2; }
+
+/* ── Light-theme hero: pale band + light "strong" glass so the light-mode
+      web-of-spheres reads. The engine renders slate-700 links + dark-shadow
+      halos + saturated-red pulses on a pale field; the hero must be pale too or
+      the light spheres are invisible behind the always-dark ink band. ── */
+[data-theme="light"] .np-hero {
+  background:
+    radial-gradient(560px circle at 12% 14%, rgba(255,168,79,0.10), transparent 60%),
+    radial-gradient(620px circle at 88% 86%, rgba(27,149,193,0.12), transparent 60%),
+    var(--surface-page);
+  color: var(--text-body);
+  border-bottom: 1px solid var(--border-subtle);
+}
+[data-theme="light"] .np-hero__glow { display: none; }                       /* ink glow is dark-on-dark */
+[data-theme="light"] .np-hero__grid {                                         /* white dots vanish on pale → dark dots */
+  background-image: radial-gradient(rgba(10,14,22,0.05) 1px, transparent 1px);
+}
+[data-theme="light"] .np-hero__glass {
+  background: color-mix(in srgb, #FFFFFF 82%, transparent);                   /* "strong" glass — stable AA over a live cascade */
+  color: var(--text-body);
+}
+[data-theme="light"] .np-hero__desc { color: var(--text-body); }
+[data-theme="light"] .np-hero__eyebrow,
+[data-theme="light"] .np-hero__tagline { color: var(--grc-orange-800); }      /* orange-300 washes out on white → deep brand orange, safe AA (6.8:1) on light glass */
+[data-theme="light"] .np-chip {
+  background: color-mix(in srgb, var(--surface-card) 55%, transparent);
+  border-color: var(--border-default);
+  color: var(--text-muted);
+}
+
+/* ════════ BUTTONS ════════ */
+.np-btn {
+  display: inline-flex; align-items: center; gap: 8px; font-family: var(--ui-family); font-size: var(--text-sm);
+  font-weight: var(--fw-semibold); letter-spacing: 0.01em; padding: 12px 22px; border-radius: var(--radius-md);
+  border: 1px solid transparent; cursor: pointer; transition: var(--transition-control); white-space: nowrap;
+}
+.np-btn .material-symbols-outlined { font-size: 18px; }
+/* primary = solid orange (DS: tools lead with orange) */
+.np-btn--primary { background: linear-gradient(135deg, var(--grc-orange-400), var(--grc-orange-500)); color: #1a1208; box-shadow: var(--glow-grc); }
+.np-btn--primary:hover { transform: translateY(-1px); filter: brightness(1.05); color: #1a1208; box-shadow: 0 10px 34px -8px rgba(255,168,79,0.6); }
+/* ghost = engineering blue outline */
+.np-btn--ghost { background: transparent; color: var(--eng-blue-300); border-color: rgba(99,190,220,0.45); }
+.np-btn--ghost:hover { border-color: var(--eng-blue-300); background: rgba(27,149,193,0.12); color: var(--eng-blue-200); }
+
+/* ════════ HERO TERMINAL — glass card over the constellation (signature) ════════ */
+.np-term {
+  position: relative; border-radius: var(--radius-xl); overflow: hidden;
+  max-width: 720px; margin: var(--space-12) auto 0; text-align: left;
+  /* always dark glass — the terminal lives in the always-dark hero, over the constellation */
+  background: color-mix(in srgb, #0C1117 74%, transparent); backdrop-filter: blur(var(--blur-md)); -webkit-backdrop-filter: blur(var(--blur-md));
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+.np-term::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--glass-border);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; z-index: 1;
+}
+.np-term__bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-ink); }
+.np-term__dot { width: 11px; height: 11px; border-radius: 50%; }
+.np-term__title { font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); color: var(--text-on-ink-muted); margin-left: 6px; }
+.np-term__body { padding: var(--space-6); font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.9; color: var(--text-on-ink); overflow-x: auto; }
+.t-prompt { color: var(--grc-orange-400); } .t-cmd { color: var(--text-on-ink); } .t-flag { color: var(--eng-blue-300); }
+.t-val { color: #4FD396; } .t-out { color: var(--text-on-ink-muted); } .t-ok { color: #4FD396; }
+.t-num { color: var(--grc-orange-300); } .t-accent { color: var(--grc-orange-400); }
+
+/* ════════ SECTIONS ════════ */
+.np-section { padding: var(--space-24) 0; }
+.np-section--sunken { background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+.np-eyebrow { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--fw-medium); letter-spacing: var(--tracking-wider); text-transform: uppercase; color: var(--brand-eng); margin-bottom: var(--space-3); }
+.np-title { font-size: var(--text-3xl); letter-spacing: var(--tracking-tight); color: var(--text-strong); }
+.np-lead { font-size: var(--text-md); color: var(--text-body); max-width: 60ch; margin-top: var(--space-4); line-height: var(--leading-relaxed); }
+.np-head { margin-bottom: var(--space-12); }
+
+/* ════════ FEATURE GRID ════════ */
+.np-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4); }
+.np-card {
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  padding: var(--space-7); box-shadow: var(--shadow-xs); transition: var(--transition-control); position: relative;
+}
+.np-card:hover { transform: translateY(-3px); border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+.np-card__icon { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: var(--radius-md); background: var(--gradient-fusion-soft); margin-bottom: var(--space-4); }
+.np-card__icon .material-symbols-outlined { font-size: 24px; }
+.np-card h3 { font-size: var(--text-md); font-weight: var(--fw-semibold); color: var(--text-strong); margin-bottom: var(--space-2); letter-spacing: -0.01em; }
+.np-card p { font-size: var(--text-sm); color: var(--text-body); line-height: var(--leading-snug); }
+
+/* ════════ STEPS ════════ */
+.np-steps { display: flex; flex-direction: column; max-width: 720px; }
+.np-step { display: flex; gap: var(--space-6); padding: var(--space-6) 0; position: relative; }
+.np-step:not(:last-child)::after { content: ""; position: absolute; left: 23px; top: 70px; bottom: -6px; width: 1.5px; background: linear-gradient(to bottom, var(--brand-grc), transparent); }
+.np-step__num {
+  min-width: 48px; height: 48px; border-radius: var(--radius-pill); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: var(--text-sm);
+  font-weight: var(--fw-bold); color: var(--brand-grc); background: var(--surface-card); border: 1.5px solid var(--brand-grc);
+}
+.np-step__c h3 { font-size: var(--text-md); font-weight: var(--fw-semibold); color: var(--brand-eng); margin-bottom: 4px; }
+.np-step__c p { font-size: var(--text-sm); color: var(--text-body); line-height: var(--leading-snug); }
+
+/* ════════ PARTY CRASHERS ════════ */
+.np-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.np-tag { font-family: var(--font-mono); font-size: var(--text-sm); padding: 8px 18px; border-radius: var(--radius-pill); background: var(--surface-card); border: 1px solid var(--border-default); color: var(--text-muted); transition: var(--transition-control); }
+.np-tag:hover { border-color: var(--brand-grc); color: var(--brand-grc); }
+
+/* ════════ INSTALL ════════ */
+.np-install { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-4); align-items: start; }
+.np-install__head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.np-install h3 { font-size: var(--text-md); font-weight: var(--fw-semibold); color: var(--text-strong); }
+.np-install .material-symbols-outlined { font-size: 22px; }
+.np-rec { font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--status-pass-fg); }
+.np-install p { font-size: var(--text-sm); color: var(--text-body); margin: var(--space-2) 0; line-height: var(--leading-snug); }
+.np-code {
+  background: var(--surface-ink); color: var(--text-on-ink); border: 1px solid var(--border-ink);
+  border-radius: var(--radius-md); padding: var(--space-4); margin-top: var(--space-3); overflow-x: auto;
+}
+.np-code code { font-family: var(--font-mono); font-size: var(--text-sm); color: #8FE3B6; line-height: 1.7; white-space: pre; }
+.np-inline-code { font-family: var(--font-mono); font-size: 0.82em; background: var(--surface-inset); color: var(--text-link); padding: 2px 6px; border-radius: var(--radius-xs); }
+
+/* ════════ BOTTOM CTA — dark ink band ════════ */
+.np-cta { position: relative; overflow: hidden; background: var(--surface-ink); color: var(--text-on-ink); text-align: center; padding: var(--space-24) 0; }
+.np-cta__glow { position: absolute; inset: 0; background: var(--gradient-ink-glow); pointer-events: none; }
+.np-cta > .np-container { position: relative; z-index: 1; }
+.np-cta__icon { color: var(--grc-orange-400); margin-bottom: var(--space-4); }
+.np-cta__icon .material-symbols-outlined { font-size: 52px; }
+.np-cta h2 { font-size: var(--text-3xl); color: #fff; letter-spacing: var(--tracking-tight); }
+.np-cta__backronym { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-on-ink-muted); margin: var(--space-3) 0 var(--space-8); }
+.np-cta__ctas { display: flex; gap: var(--space-3); justify-content: center; flex-wrap: wrap; }
+.np-cta__dev { font-size: var(--text-sm); color: var(--text-on-ink-muted); margin-top: var(--space-8); }
+.np-cta__dev a { color: var(--eng-blue-300); }
+
+/* ════════ FOOTER ════════ */
+.np-footer { border-top: 1px solid var(--border-subtle); padding: var(--space-10) 0; text-align: center; background: var(--surface-page); }
+.np-footer__logo { height: 24px; opacity: 0.85; margin: 0 auto var(--space-4); display: block; }
+.np-footer__logo--dark { display: none; }
+[data-theme="dark"] .np-footer__logo--light { display: none; }
+[data-theme="dark"] .np-footer__logo--dark { display: block; }
+.np-footer p { font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); color: var(--text-muted); }
+.np-footer a { color: var(--text-link); }
+.np-footer__credit { display: block; margin-top: 8px; color: var(--text-faint); }
+
+/* ════════ RESPONSIVE ════════ */
+@media (max-width: 900px) {
+  .np-hero__inner { padding: var(--space-16) 0 var(--space-20); }
+}
+@media (max-width: 768px) {
+  .np-title { font-size: var(--text-2xl); }
+  .grc-lava-title { letter-spacing: 4px; }
+}
+@media (max-width: 640px) {
+  .np-hero__glass { padding: var(--space-8) var(--space-4); border-radius: var(--radius-lg); }
+  .np-hero__ctas, .np-cta__ctas { flex-direction: column; align-items: stretch; }
+  .np-btn { justify-content: center; }
+  .grc-lava-title { font-size: clamp(2.2rem, 12vw, 3.8rem); letter-spacing: 3px; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV — GRC Engineering SiteHeader (scroll-morph: flush bar → floating glass pill on scroll) -->
+<header class="grc-siteheader" data-grc-siteheader data-scroll-distance="24" data-contained-width="1180">
+  <div class="grc-siteheader__bar">
+    <div class="grc-siteheader__rule"></div>
+    <div class="grc-siteheader__inner">
+      <a href="#top" class="grc-siteheader__brand" aria-label="Nth Party Finder — home">
+        <span class="grc-lockup grc-lockup--sm" role="img" aria-label="Nth Party Finder"><span class="grc-lockup__text">NTH PARTY FINDER</span></span>
+      </a>
+      <nav class="grc-siteheader__nav" aria-label="Primary">
+        <a class="grc-siteheader__link" href="#features">Features</a>
+        <a class="grc-siteheader__link" href="#how-it-works">How It Works</a>
+        <a class="grc-siteheader__link" href="#install">Install</a>
+        <a class="grc-siteheader__link" href="https://github.com/grcengineering/nthpartyfinder" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="grc-siteheader__actions">
+        <button id="theme-toggle" class="np-icon-btn" type="button" aria-label="Toggle theme">
+          <span id="theme-icon" class="material-symbols-outlined">brightness_auto</span>
+        </button>
+      </div>
+      <button type="button" class="grc-siteheader__menu-btn" aria-label="Open menu" aria-expanded="false"></button>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<header class="np-hero" id="top">
+  <div class="grc-nodegraph" data-grc-nodegraph data-palette="spectrum" data-density="0.6" data-max-nodes="48" data-min-nodes="36" data-zoom="0.5" data-link-distance="210" data-link-opacity="0.9" data-speed="1" data-fps="60" data-theme="dark" aria-hidden="true"></div>
+  <div class="np-hero__glow"></div>
+  <div class="np-hero__grid"></div>
+  <div class="np-container">
+    <div class="np-hero__inner">
+      <div class="np-hero__copy np-hero__glass">
+        <span class="np-hero__eyebrow"><span class="np-hero__dot"></span>// Nth-Party Supply-Chain Mapping</span>
+        <h1 class="np-hero__title">
+          <span class="grc-lava-title">
+            <span class="grc-lava-text"><span class="grc-lava-letter grc-lava-letter--flicker" style="--i:0" data-letter="N">N</span><span class="grc-lava-letter grc-lava-letter--flicker grc-lava-letter--sm" style="--i:1" data-letter="t">t</span><span class="grc-lava-letter grc-lava-letter--flicker grc-lava-letter--sm" style="--i:2" data-letter="h">h</span><span class="grc-lava-letter" style="--i:3" data-letter=" ">&nbsp;</span><span class="grc-lava-letter" style="--i:4" data-letter="P">P</span><span class="grc-lava-letter" style="--i:5" data-letter="a">a</span><span class="grc-lava-letter" style="--i:6" data-letter="r">r</span><span class="grc-lava-letter" style="--i:7" data-letter="t">t</span><span class="grc-lava-letter" style="--i:8" data-letter="y">y</span></span><br>
+            <span class="grc-lava-text"><span class="grc-lava-letter" style="--i:9" data-letter="F">F</span><span class="grc-lava-letter" style="--i:10" data-letter="i">i</span><span class="grc-lava-letter" style="--i:11" data-letter="n">n</span><span class="grc-lava-letter" style="--i:12" data-letter="d">d</span><span class="grc-lava-letter" style="--i:13" data-letter="e">e</span><span class="grc-lava-letter" style="--i:14" data-letter="r">r</span></span>
+          </span>
+        </h1>
+        <p class="np-hero__tagline">See who's crashing your supply chain party</p>
+        <p class="np-hero__desc">
+          A high-performance CLI that maps your entire vendor party guest list — from third parties to the Nth degree — through DNS analysis. Built in Rust for speed, safety, and serious party-finding power.
+        </p>
+        <div class="np-hero__ctas">
+          <a href="https://github.com/grcengineering/nthpartyfinder" class="np-btn np-btn--primary" target="_blank" rel="noopener">Get the Party Started</a>
+          <a href="https://github.com/grcengineering/nthpartyfinder/releases" class="np-btn np-btn--ghost" target="_blank" rel="noopener"><span class="material-symbols-outlined">download</span> Download</a>
+        </div>
+        <div class="np-hero__badges">
+          <span class="np-chip"><span class="material-symbols-outlined" style="color:var(--grc-orange-300)">settings</span> Rust</span>
+          <span class="np-chip"><span class="material-symbols-outlined" style="color:var(--grc-orange-300)">bolt</span> Async</span>
+          <span class="np-chip"><span class="material-symbols-outlined" style="color:var(--eng-blue-300)">psychology</span> Embedded NER</span>
+          <span class="np-chip"><span class="material-symbols-outlined" style="color:var(--eng-blue-300)">description</span> MIT License</span>
+        </div>
+      </div>
+
+      <div class="np-term" aria-hidden="true">
+        <div class="np-term__bar">
+          <span class="np-term__dot" style="background:var(--grc-orange-400)"></span>
+          <span class="np-term__dot" style="background:var(--grc-orange-300)"></span>
+          <span class="np-term__dot" style="background:#4FD396"></span>
+          <span class="np-term__title">party-terminal</span>
+        </div>
+        <div class="np-term__body">
+<span class="t-prompt">$</span> <span class="t-cmd">nthpartyfinder</span> <span class="t-flag">--domain</span> <span class="t-val">acme.com</span> <span class="t-flag">--depth</span> <span class="t-val">3</span> <span class="t-flag">-f</span> <span class="t-val">json</span>
+<br><br>
+<span class="t-accent">=== Party Analysis Summary ===</span><br>
+<span class="t-out">Total vendor relationships found:</span> <span class="t-num">12</span><br>
+<span class="t-out">Maximum depth reached:</span> <span class="t-num">3 layers</span><br>
+<span class="t-out">Unique vendor domains:</span> <span class="t-num">8</span><br>
+<span class="t-out">Unique vendor organizations:</span> <span class="t-num">6</span><br>
+<span class="t-out">&nbsp;&nbsp;Layer 1 (3rd party):</span> <span class="t-val">4 vendors</span><br>
+<span class="t-out">&nbsp;&nbsp;Layer 2 (4th party):</span> <span class="t-val">5 vendors</span><br>
+<span class="t-out">&nbsp;&nbsp;Layer 3 (5th party):</span> <span class="t-val">3 vendors</span><br>
+<br>
+<span class="t-ok"><span class="material-symbols-outlined" style="color:#4FD396;font-size:15px;">check_circle</span> Party mapped! Results &rarr; acme_vendors.json</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- FEATURES -->
+<section class="np-section" id="features">
+  <div class="np-container">
+    <div class="np-head">
+      <div class="np-eyebrow">// Who's Coming to the Party?</div>
+      <h2 class="np-title">Features</h2>
+      <p class="np-lead">Your vendors have vendors who have vendors. Time to find out who's really on the guest list.</p>
+    </div>
+    <div class="np-grid">
+      <div class="np-card">
+        <span class="np-card__icon" style="color:var(--brand-grc)"><span class="material-symbols-outlined">search</span></span>
+        <h3>Comprehensive DNS Analysis</h3>
+        <p>Analyzes DNS TXT records — SPF entries, domain verification strings, and more — to uncover vendor relationships hiding in plain sight.</p>
+      </div>
+      <div class="np-card">
+        <span class="np-card__icon" style="color:var(--brand-eng)"><span class="material-symbols-outlined">sync</span></span>
+        <h3>Recursive Discovery</h3>
+        <p>The party doesn't stop at the 3rd. Configurable depth analysis or automatic discovery until it hits common denominators.</p>
+      </div>
+      <div class="np-card">
+        <span class="np-card__icon" style="color:var(--neon-purple,#b388ff)"><span class="material-symbols-outlined">psychology</span></span>
+        <h3>Embedded NER</h3>
+        <p>Optional GLiNER model for intelligent organization name extraction. Works completely offline — no API keys, no external services.</p>
+      </div>
+      <div class="np-card">
+        <span class="np-card__icon" style="color:var(--brand-eng)"><span class="material-symbols-outlined">language</span></span>
+        <h3>Cross-Platform</h3>
+        <p>Runs on Windows, macOS (Intel + Apple Silicon), and Linux. Docker image available for containerized workflows.</p>
+      </div>
+      <div class="np-card">
+        <span class="np-card__icon" style="color:var(--brand-grc)"><span class="material-symbols-outlined">bar_chart</span></span>
+        <h3>Multiple Export Formats</h3>
+        <p>CSV, JSON, Markdown, and HTML output with detailed relationship mapping. Your data, your format.</p>
+      </div>
+      <div class="np-card">
+        <span class="np-card__icon" style="color:var(--brand-grc)"><span class="material-symbols-outlined">bolt</span></span>
+        <h3>High Performance</h3>
+        <p>Built in Rust with async processing, intelligent caching, and configurable parallelism. Finds parties fast.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="np-section np-section--sunken" id="how-it-works">
+  <div class="np-container">
+    <div class="np-head">
+      <div class="np-eyebrow">// The Main Event</div>
+      <h2 class="np-title">How the Party Gets Started</h2>
+      <p class="np-lead">From domain to full vendor map in seconds.</p>
+    </div>
+    <div class="np-steps">
+      <div class="np-step">
+        <div class="np-step__num">01</div>
+        <div class="np-step__c"><h3>Send the Invites</h3><p>Point it at a domain. DNS TXT records get queried for SPF includes, domain verification tokens, and other vendor fingerprints.</p></div>
+      </div>
+      <div class="np-step">
+        <div class="np-step__num">02</div>
+        <div class="np-step__c"><h3>Check the Guest List</h3><p>Parses discovered records to identify vendor domains. WHOIS lookups resolve organizations. The NER model catches names that regex would miss.</p></div>
+      </div>
+      <div class="np-step">
+        <div class="np-step__num">03</div>
+        <div class="np-step__c"><h3>Follow the Plus-Ones</h3><p>Each discovered vendor gets the same treatment. Their DNS records reveal their vendors — mapping the full party tree to the Nth degree.</p></div>
+      </div>
+      <div class="np-step">
+        <div class="np-step__num">04</div>
+        <div class="np-step__c"><h3>Bounce the Party Crashers</h3><p>Common infrastructure providers (AWS, Azure, Cloudflare) are flagged — everyone uses them, so recursion stops to keep results meaningful.</p></div>
+      </div>
+      <div class="np-step">
+        <div class="np-step__num">05</div>
+        <div class="np-step__c"><h3>Hand Out Party Favors</h3><p>Generates a comprehensive relationship map in CSV, JSON, Markdown, or HTML.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PARTY CRASHERS -->
+<section class="np-section">
+  <div class="np-container">
+    <div class="np-head">
+      <div class="np-eyebrow">// Uninvited</div>
+      <h2 class="np-title">Party Crashers Detected</h2>
+      <p class="np-lead">These common infrastructure vendors show up at everyone's party — recursion stops here to keep results meaningful.</p>
+    </div>
+    <div class="np-tags">
+      <span class="np-tag">AWS</span>
+      <span class="np-tag">Azure</span>
+      <span class="np-tag">Google Cloud</span>
+      <span class="np-tag">Cloudflare</span>
+      <span class="np-tag">Fastly</span>
+      <span class="np-tag">Akamai</span>
+    </div>
+  </div>
+</section>
+
+<!-- INSTALL -->
+<section class="np-section np-section--sunken" id="install">
+  <div class="np-container">
+    <div class="np-head">
+      <div class="np-eyebrow">// RSVP</div>
+      <h2 class="np-title">Get the Party Started</h2>
+      <p class="np-lead">Three ways to join — pick your vibe.</p>
+    </div>
+    <div class="np-install">
+      <div class="np-card">
+        <div class="np-install__head"><span class="material-symbols-outlined" style="color:var(--brand-eng)">deployed_code</span><h3>Docker</h3></div>
+        <span class="np-rec">Recommended</span>
+        <p>Pre-built image with embedded NER. Start scanning immediately.</p>
+        <pre class="np-code"><code>docker pull ghcr.io/grcengineering/nthpartyfinder:latest
+
+docker run -v $(pwd)/output:/output \
+  nthpartyfinder -d example.com -r 2</code></pre>
+      </div>
+      <div class="np-card">
+        <div class="np-install__head"><span class="material-symbols-outlined" style="color:var(--brand-grc)">inventory_2</span><h3>Pre-built Binaries</h3></div>
+        <p>Download from <a href="https://github.com/grcengineering/nthpartyfinder/releases" target="_blank" rel="noopener">GitHub Releases</a>. Available as <code class="np-inline-code">full</code> (~150MB w/ NER) or <code class="np-inline-code">slim</code> (~15MB).</p>
+        <p>Windows x86_64 · macOS Intel &amp; Apple Silicon · Linux x86_64</p>
+      </div>
+      <div class="np-card">
+        <div class="np-install__head"><span class="material-symbols-outlined" style="color:var(--brand-grc)">terminal</span><h3>Build from Source</h3></div>
+        <p>Clone, build, and customize. Requires Rust toolchain.</p>
+        <pre class="np-code"><code>git clone https://github.com/grcengineering/nthpartyfinder.git
+cd nthpartyfinder
+cargo build --release</code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BOTTOM CTA -->
+<section class="np-cta">
+  <div class="np-cta__glow"></div>
+  <div class="np-container">
+    <div class="np-cta__icon"><span class="material-symbols-outlined">auto_awesome</span></div>
+    <h2>Ready to Find Your Nth Party?</h2>
+    <p class="np-cta__backronym">RSVP: Recursive Security Vendor Profiler</p>
+    <div class="np-cta__ctas">
+      <a href="https://github.com/grcengineering/nthpartyfinder" class="np-btn np-btn--primary" target="_blank" rel="noopener">View on GitHub</a>
+      <a href="https://github.com/grcengineering/nthpartyfinder/releases" class="np-btn np-btn--ghost" target="_blank" rel="noopener">Download Latest Release</a>
+    </div>
+    <p class="np-cta__dev"><strong>Developer:</strong> <a href="https://linkedin.com/in/justinpagano" target="_blank" rel="noopener">Justin Pagano</a> · <a href="https://grc.engineering" target="_blank" rel="noopener">GRC Engineering</a></p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="np-footer">
+  <div class="np-container">
+    <img class="np-footer__logo np-footer__logo--light" src="ds/assets/logo-wordmark.svg" alt="GRC Engineering" onerror="this.style.display='none'">
+    <img class="np-footer__logo np-footer__logo--dark" src="ds/assets/logo-wordmark-dark.svg" alt="GRC Engineering" onerror="this.style.display='none'">
+    <p>Nth Party Finder · <a href="https://github.com/grcengineering/nthpartyfinder" target="_blank" rel="noopener">GitHub</a> · MIT License · <a href="https://grc.engineering" target="_blank" rel="noopener">GRC Engineering</a></p>
+    <span class="np-footer__credit">Icons by <a href="https://fonts.google.com/icons">Google Icons</a></span>
+  </div>
+</footer>
+
+<!-- Theme toggle -->
+<script>
+(function () {
+  var html = document.documentElement, KEY = 'npf-theme';
+  var btn = document.getElementById('theme-toggle');
+  var icon = document.getElementById('theme-icon');
+  /* Dark-only lock: hide the (inert) toggle so we don't show a control that does nothing.
+     It stays in the DOM + all theming code intact; flipping FORCE_DARK to false restores it. */
+  if (window.__NPF_FORCE_DARK && btn) btn.style.display = 'none';
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function choice() { return html.getAttribute('data-theme-choice') || 'system'; }
+  function apply(c) {
+    try { localStorage.setItem(KEY, c); } catch (e) {}
+    html.setAttribute('data-theme-choice', c);
+    /* FORCE_DARK (set in the head no-flash script) pins the RESOLVED theme to dark while
+       leaving the choice-cycling, localStorage, light CSS + engine light branch intact. */
+    var dark = window.__NPF_FORCE_DARK || (c === 'dark') || (c === 'system' && mq.matches);
+    html.setAttribute('data-theme', dark ? 'dark' : 'light');
+    /* Feed the resolved theme to the web-of-spheres engine. At init the deferred
+       node-graph.js hasn't mounted yet (GRCNodeGraph undefined → guarded no-op),
+       but the mount's data-theme attribute is set so it mounts in the right theme;
+       every later click / OS change switches the spheres live (no cloud rebuild). */
+    var _theme = dark ? 'dark' : 'light';
+    var _graphs = document.querySelectorAll('[data-grc-nodegraph]');
+    for (var _i = 0; _i < _graphs.length; _i++) _graphs[_i].setAttribute('data-theme', _theme);
+    if (window.GRCNodeGraph && window.GRCNodeGraph.setTheme) window.GRCNodeGraph.setTheme(_theme);
+    if (icon) icon.textContent = window.__NPF_FORCE_DARK ? 'dark_mode' : (c === 'system' ? 'brightness_auto' : (c === 'dark' ? 'dark_mode' : 'light_mode'));
+    if (btn) btn.setAttribute('aria-label', 'Theme: ' + c + ' — click to change');
+  }
+  if (btn) {
+    apply(choice());
+    btn.addEventListener('click', function () {
+      var c = choice();
+      apply(c === 'system' ? 'light' : c === 'light' ? 'dark' : 'system');
+    });
+  }
+  mq.addEventListener('change', function () { if (choice() === 'system') apply('system'); });
+})();
+</script>
+
+<!-- Constellation backdrop (vanilla, auto-mounts; replaces three.js) -->
+<script src="ds/node-graph.js" defer></script>
+
+<!-- Scroll-morph site header (vanilla, auto-mounts; DS SiteHeader port) -->
+<script src="ds/site-header.js" defer></script>
+
+</body>
+</html>
